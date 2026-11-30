@@ -4,15 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ophiria Boutique</title>
+<meta name="description" content="Ophiria Boutique : sacs, bijoux, beauté et plus encore. Choisissez vos articles et commandez en ligne, paiement par Mobile Money.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#141414">
+<link rel="canonical" href="https://ophiriaboutique.online/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ophiria Boutique">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Ophiria Boutique">
+<meta property="og:description" content="Style, élégance, confiance. Choisissez vos articles et commandez en ligne, paiement par Mobile Money.">
+<meta property="og:url" content="https://ophiriaboutique.online/">
+<meta property="og:image" content="https://ophiriaboutique.online/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ophiria Boutique, Style, Élégance, Confiance">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ophiria Boutique">
+<meta name="twitter:description" content="Style, élégance, confiance. Choisissez vos articles et commandez en ligne, paiement par Mobile Money.">
+<meta name="twitter:image" content="https://ophiriaboutique.online/og-image.jpg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="wrap">
-  <header class="logo"><a href="./" aria-label="Accueil"><img src="logo.jpg" width="700" height="406" alt="Ophiria Boutique, Style, Élégance, Confiance"><span class="sr" id="brand">Boutique</span></a></header>
+  <header class="logo"><h1 class="sr">Ophiria Boutique</h1><a href="./" aria-label="Accueil"><img src="logo.jpg" width="700" height="406" alt="Ophiria Boutique, Style, Élégance, Confiance"><span class="sr" id="brand">Boutique</span></a></header>
+  <nav class="nav" id="nav" aria-label="Menu principal"></nav>
   <main id="main"><div class="empty">Chargement des articles…</div></main>
 </div>
 <div id="layer"></div>
@@ -29,10 +47,10 @@ var $ = function (s) { return document.querySelector(s); };
 var CART_KEY = 'boutique-panier-v1';
 var PAGE = 24;
 
-var SET = { shop_name: 'Boutique', currency: 'FCFA', momo_number: '', momo_name: '', momo_ops: '', whatsapp: '', groups: '' };
+var SET = { shop_name: 'Boutique', currency: 'FCFA', momo_number: '', momo_name: '', momo_ops: '', whatsapp: '', groups: '', info_delivery: '', hold_hours: 6 };
 var PRODUCTS = [];
 var ui = { cat: 'Tout', q: '', shown: PAGE, only: null, cart: loadCart(), sel: {}, drawer: false, step: 'cart',
-  draft: {}, proofBlob: null, proofUrl: '', proofPath: '', err: '', busy: false, done: null, zoom: null };
+  draft: {}, proofBlob: null, proofUrl: '', proofPath: '', err: '', busy: false, done: null, zoom: null, view: 'shop' };
 
 function loadCart() { try { return JSON.parse(localStorage.getItem(CART_KEY) || '{}'); } catch (e) { return {}; } }
 function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(ui.cart)); } catch (e) {} }
@@ -63,9 +81,11 @@ function clampCart() {
   saveCart();
 }
 function groups() { return SET.groups.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+// Le stock exact n'est montre que lorsqu'il devient faible.
 function stockLabel(n) {
   return n <= 0 ? '<span class="stock out">Épuisé</span>' :
-    n <= 3 ? '<span class="stock low">Plus que ' + n + '</span>' : '<span class="stock">' + n + ' en stock</span>';
+    n <= 3 ? '<span class="stock low">Plus que ' + n + '</span>' :
+    n <= 10 ? '<span class="stock">Plus que ' + n + '</span>' : '<span class="stock">En stock</span>';
 }
 function opts(list, v) {
   return list.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
@@ -102,6 +122,47 @@ async function boot() {
   draw();
 }
 
+/* ---------- Menu, WhatsApp, infos ---------- */
+function waNum() { return (SET.whatsapp || '').replace(/\D/g, ''); }
+function waLink(text) { var n = waNum(); return n ? 'https://wa.me/' + n + (text ? '?text=' + encodeURIComponent(text) : '') : ''; }
+function nav() {
+  var wa = waLink('Bonjour, j\'ai une question.');
+  $('#nav').innerHTML = '<a href="#boutique"' + (ui.view === 'shop' ? ' aria-current="page"' : '') + '>Boutique</a>' +
+    '<a href="#infos"' + (ui.view === 'infos' ? ' aria-current="page"' : '') + '>Paiement &amp; livraison</a>' +
+    (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
+}
+function waFab() {
+  var wa = waLink('Bonjour, j\'ai une question.');
+  if (!wa || ui.drawer) return '';
+  return '<a class="wafab' + (cartCount() ? ' up' : '') + '" href="' + esc(wa) + '" target="_blank" rel="noopener" aria-label="Écrire à la boutique sur WhatsApp">' +
+    '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.57a1 1 0 01-.25 1.02l-2.2 2.2z"/></svg></a>';
+}
+function infosHTML() {
+  var wa = waLink('Bonjour, j\'ai une question avant de commander.');
+  var hold = SET.hold_hours;
+  var deliv = (SET.info_delivery || '').trim();
+  return '<div class="infos">' +
+    '<section class="panel"><h2>Comment commander</h2><ol class="steps">' +
+    '<li><b>Choisissez vos articles</b> et appuyez sur « Ajouter ». Pour les vêtements et chaussures, choisissez d\'abord la taille.</li>' +
+    '<li><b>Ouvrez votre panier</b>, indiquez votre nom, votre numéro WhatsApp et votre quartier.</li>' +
+    '<li><b>Payez par Mobile Money</b> le montant exact affiché, puis ajoutez la capture d\'écran de la transaction.</li>' +
+    '<li><b>Nous vérifions votre paiement</b> et nous vous écrivons sur WhatsApp pour confirmer et organiser la livraison.</li></ol></section>' +
+    '<section class="panel"><h2>Paiement par Mobile Money</h2>' +
+    (SET.momo_number ? '<div class="pay"><span class="small muted">' + (SET.momo_ops ? esc(SET.momo_ops) + ', numéro' : 'Numéro') + '</span><div class="bignum">' + esc(SET.momo_number) + '</div>' +
+      (SET.momo_name ? '<div class="small">Au nom de <b>' + esc(SET.momo_name) + '</b></div>' : '') +
+      '<button class="btn sm" type="button" data-act="copynum" style="justify-self:start">Copier le numéro</button></div>'
+      : '<p class="muted" style="margin:0">Le numéro de paiement s\'affiche au moment de valider votre panier.</p>') +
+    '<ul class="tight"><li>Envoyez exactement le total de votre commande, sans frais en plus ni en moins.</li>' +
+    '<li>Gardez la capture d\'écran du message de confirmation : elle est demandée pour valider la commande.</li>' +
+    (hold ? '<li>Les articles sont mis de côté pour vous pendant ' + hold + ' h. Sans paiement validé dans ce délai, la commande expire et les articles reviennent en rayon.</li>' : '') + '</ul></section>' +
+    '<section class="panel"><h2>Livraison</h2>' +
+    '<p style="margin:0 0 8px">Trois possibilités à choisir au moment de la commande : <b>livraison à domicile</b>, <b>point de retrait</b> ou <b>envoi par agence de voyage</b>.</p>' +
+    (deliv ? '<p class="note">' + esc(deliv) + '</p>' : '<p class="muted" style="margin:0">Les délais et les frais de livraison vous sont confirmés sur WhatsApp après la vérification de votre paiement.</p>') + '</section>' +
+    (wa ? '<section class="panel" style="text-align:center"><h2>Une question ?</h2><p class="muted" style="margin:6px 0 12px">Écrivez-nous avant ou après votre commande.</p>' +
+      '<a class="btn p wabtn" href="' + esc(wa) + '" target="_blank" rel="noopener">Écrire sur WhatsApp</a></section>' : '') +
+    '<button class="btn more" data-act="gohome">Voir les articles</button></div>';
+}
+
 /* ---------- Boutique ---------- */
 function cats() {
   var seen = {}, out = [];
@@ -122,9 +183,11 @@ function chips() {
 function filtered() {
   if (ui.only) return PRODUCTS.filter(function (p) { return p.id === ui.only; });
   var q = ui.q.trim().toLowerCase();
-  return PRODUCTS.filter(function (p) {
+  var list = PRODUCTS.filter(function (p) {
     return (ui.cat === 'Tout' || p.category === ui.cat) && (!q || p.name.toLowerCase().indexOf(q) >= 0);
   });
+  // Les articles epuises passent apres les autres (le tri garde l'ordre d'origine).
+  return list.filter(function (p) { return B.totalStock(p) > 0; }).concat(list.filter(function (p) { return B.totalStock(p) <= 0; }));
 }
 function card(p) {
   var sizes = B.sizesOf(p), multi = B.hasSizes(p);
@@ -132,14 +195,14 @@ function card(p) {
   var n = multi ? (sel ? avail(p, sel) : B.totalStock(p)) : avail(p, 'unique');
   var mine = multi ? (sel ? ui.cart[ckey(p.id, sel)] || 0 : 0) : (ui.cart[ckey(p.id, 'unique')] || 0);
   var needSize = multi && !sel;
-  var label = n <= 0 ? 'Épuisé' : needSize ? 'Choisissez une taille' : mine >= n ? 'Maximum dans le panier' :
-    mine ? 'Ajouter (' + mine + ' au panier)' : 'Ajouter au panier';
+  var label = n <= 0 ? 'Épuisé' : needSize ? 'Choisir une taille' : mine >= n ? 'Maximum atteint' :
+    mine ? 'Ajouter (' + mine + ')' : 'Ajouter';
   var thumb = B.publicUrl(p.thumb_path || p.image_path);
   var tile = thumb
     ? '<button class="tile" data-act="zoom" data-id="' + p.id + '" aria-label="Agrandir la photo"><img src="' + esc(thumb) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async"></button>'
     : '<div class="tile ph">' + esc(p.category) + '</div>';
   var video = /^https?:\/\//.test(p.video_url || '') ? '<a href="' + esc(p.video_url) + '" target="_blank" rel="noopener">Voir la vidéo</a>' : '';
-  return '<article class="card' + (ui.only === p.id ? ' hl' : '') + '" id="a-' + p.id + '">' + tile + '<div class="body">' +
+  return '<article class="card' + (ui.only === p.id ? ' hl' : '') + (B.totalStock(p) <= 0 ? ' out' : '') + '" id="a-' + p.id + '">' + tile + '<div class="body">' +
     '<h3>' + esc(p.name) + '</h3><div class="price">' + money(p.price) + '</div>' +
     (multi ? '<div class="sizes" role="group" aria-label="Taille">' + sizes.map(function (s) {
       return '<button class="sz" data-act="size" data-id="' + p.id + '" data-s="' + esc(s.size) + '" aria-pressed="' + (sel === s.size) + '"' + (s.stock <= 0 ? ' disabled' : '') + '>' + esc(s.size) + '</button>';
@@ -156,6 +219,8 @@ function grid() {
   $('#more').innerHTML = list.length > part.length ? '<button class="btn more" data-act="more">Voir plus d\'articles</button>' : '';
 }
 function draw() {
+  nav();
+  if (ui.view === 'infos') { $('#main').innerHTML = infosHTML(); cartbar(); return; }
   $('#main').innerHTML = shell();
   chips(); grid(); cartbar();
 }
@@ -163,8 +228,9 @@ function draw() {
 /* ---------- Panier, coordonnees, paiement ---------- */
 function cartbar() {
   var n = cartCount();
-  var zoom = ui.zoom ? '<div class="lightbox" data-act="unzoom"><img src="' + esc(ui.zoom) + '" alt=""></div>' : '';
-  $('#layer').innerHTML = (n && !ui.drawer ? '<button class="cartbar" data-act="open"><span>Voir le panier · ' + n + ' article' + (n > 1 ? 's' : '') + '</span><span>' + money(cartTotal()) + '</span></button>' : '') + drawerHTML() + zoom;
+  var zoom = ui.zoom ? '<div class="lightbox" data-act="unzoom"><button class="x" data-act="unzoom" aria-label="Fermer la photo">✕</button><img src="' + esc(ui.zoom) + '" alt=""></div>' : '';
+  document.body.classList.toggle('lock', !!(ui.drawer || ui.zoom));
+  $('#layer').innerHTML = (n && !ui.drawer ? '<button class="cartbar" data-act="open"><span>Voir le panier · ' + n + ' article' + (n > 1 ? 's' : '') + '</span><span>' + money(cartTotal()) + '</span></button>' : '') + waFab() + drawerHTML() + zoom;
 }
 function drawerHTML() {
   if (!ui.drawer) return '';
@@ -197,7 +263,7 @@ function drawerHTML() {
       '<span class="small muted">par ' + esc(SET.momo_ops) + ' au numéro</span><div class="bignum">' + esc(SET.momo_number || 'à venir') + '</div>' +
       '<div class="small">Au nom de <b>' + esc(SET.momo_name) + '</b></div>' +
       (SET.momo_number ? '<button class="btn sm" type="button" data-act="copynum" style="justify-self:start">Copier le numéro</button>' : '') + '</div>' +
-      '<form class="form" id="pf2" novalidate><label>2. Capture d\'écran de la preuve d\'envoi<input id="f-proof" type="file" accept="image/*"></label>' +
+      '<form class="form" id="pf2" novalidate><b>2. Capture d\'écran de la preuve d\'envoi</b><label class="filebtn" for="f-proof"><span>' + (ui.proofUrl ? '✓ Capture ajoutée · toucher pour changer' : '📷 Ajouter ma capture d\'écran') + '</span><input id="f-proof" type="file" accept="image/*"></label>' +
       (ui.proofUrl ? '<img class="proof" src="' + esc(ui.proofUrl) + '" alt="Aperçu de la capture">' : '') +
       '<label>ID de la transaction (facultatif)<input id="f-ref" maxlength="80" value="' + esc(d.ref) + '"></label>' +
       '<div class="err" id="co-err">' + esc(ui.err) + '</div>' +
@@ -213,7 +279,7 @@ function drawerHTML() {
       (wa ? '<a class="btn p" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/' + wa + '?text=' + txt + '">Prévenir la boutique sur WhatsApp</a>' : '') +
       '<button class="btn" data-act="close">Continuer mes achats</button>';
   }
-  return '<div class="veil" data-act="close"></div><aside class="drawer" role="dialog" aria-label="' + title + '"><div class="row"><h2>' + title + '</h2><button class="btn sm" data-act="close">Fermer</button></div>' + b + '</aside>';
+  return '<div class="veil" data-act="close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="' + title + '"><div class="row"><h2>' + title + '</h2><button class="btn sm" data-act="close">Fermer</button></div>' + b + '</aside>';
 }
 function readForm() {
   var g = function (id) { return $(id).value.trim(); };
@@ -284,7 +350,9 @@ async function submitOrder() {
 /* ---------- Lien direct vers un article ---------- */
 function fromHash() {
   var m = location.hash.match(/^#a-(.+)$/);
-  ui.only = m && P(m[1]) ? m[1] : null;
+  ui.view = location.hash === '#infos' ? 'infos' : 'shop';
+  ui.only = ui.view === 'shop' && m && P(m[1]) ? m[1] : null;
+  if (location.hash === '#boutique') history.replaceState(null, '', location.pathname + location.search);
   ui.shown = PAGE;
 }
 
@@ -294,6 +362,7 @@ document.addEventListener('click', function (e) {
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   var a = t.dataset.act, id = t.dataset.id, k = t.dataset.k, p;
   if (a === 'retry') { boot(); }
+  else if (a === 'gohome') { location.hash = '#boutique'; }
   else if (a === 'cat') { ui.cat = t.dataset.c; ui.shown = PAGE; chips(); grid(); }
   else if (a === 'more') { ui.shown += PAGE; grid(); }
   else if (a === 'all') { ui.only = null; history.replaceState(null, '', location.pathname); draw(); }
@@ -311,7 +380,7 @@ document.addEventListener('click', function (e) {
     if ((ui.cart[key] || 0) < n) { ui.cart[key] = (ui.cart[key] || 0) + 1; saveCart(); toast(p.name + ' ajouté au panier'); }
     grid(); cartbar();
   }
-  else if (a === 'open') { ui.drawer = true; ui.step = 'cart'; ui.err = ''; clampCart(); cartbar(); }
+  else if (a === 'open') { $('#toast').hidden = true; ui.drawer = true; ui.step = 'cart'; ui.err = ''; clampCart(); cartbar(); }
   else if (a === 'close') { ui.drawer = false; if (ui.step === 'done') ui.step = 'cart'; cartbar(); grid(); }
   else if (a === 'inc') { var pp = k.split('|'); if (ui.cart[k] < avail(P(pp[0]), pp[1])) ui.cart[k]++; saveCart(); cartbar(); grid(); }
   else if (a === 'dec') { ui.cart[k]--; if (ui.cart[k] <= 0) delete ui.cart[k]; saveCart(); if (!cartCount()) ui.drawer = false; cartbar(); grid(); }
@@ -343,8 +412,12 @@ document.addEventListener('submit', function (e) {
   if (e.target.id === 'co') readForm();
   else if (e.target.id === 'pf2') submitOrder();
 });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.zoom) { ui.zoom = null; cartbar(); } });
-window.addEventListener('hashchange', function () { fromHash(); draw(); });
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Escape') return;
+  if (ui.zoom) { ui.zoom = null; cartbar(); }
+  else if (ui.drawer && !ui.busy) { ui.drawer = false; if (ui.step === 'done') ui.step = 'cart'; cartbar(); grid(); }
+});
+window.addEventListener('hashchange', function () { fromHash(); draw(); window.scrollTo(0, 0); });
 
 boot();
 })();
