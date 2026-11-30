@@ -5,7 +5,7 @@
   --ok:#1a7f4b; --warn:#a85f00; --bad:#c0392b; --info:#3f4fcf; --violet:#8a3fc0;
   color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root{
+@media (prefers-color-scheme: light){:root{
   --bg:#0d0d0e; --surface:#171718; --fg:#f3f0e8; --muted:#a29d90; --line:#2c2b2a;
   --accent:#d4b25c; --accent-fg:#141414; --gold:#d4b25c; --gold-ink:#d4b25c;
   --ok:#4cc38a; --warn:#e5a24a; --bad:#ef7b6e; --info:#8d9bff; --violet:#c79bf0; color-scheme:dark}}
