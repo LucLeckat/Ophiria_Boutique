@@ -1,6 +1,6 @@
-# Documentation technique — Site de commandes de la boutique
+# Documentation technique : Site de commandes de la boutique
 
-Dernière mise à jour : 24 novembre 2026 (identité visuelle Ophiria : logo, couronne, noir/blanc/or ; ajouts « avant lancement » : libération du stock, limites anti-abus, ID en double, commandes par pages, exports, aperçu WhatsApp). Ce document décrit le site tel qu'il est livré : architecture, base de données, sécurité, fonctionnement du code, déploiement, maintenance et dépannage. Les limites connues et les améliorations prévues sont dans le document « Améliorations et limites du site de commandes ».
+Dernière mise à jour : 28 novembre 2026 (identité visuelle Ophiria : logo, couronne, noir/blanc/or ; ajouts « avant lancement » : libération du stock, limites anti-abus, ID en double, commandes par pages, exports, aperçu WhatsApp). Ce document décrit le site tel qu'il est livré : architecture, base de données, sécurité, fonctionnement du code, déploiement, maintenance et dépannage. Les limites connues et les améliorations prévues sont dans le document « Améliorations et limites du site de commandes ».
 
 ## 1. Vue d'ensemble
 
