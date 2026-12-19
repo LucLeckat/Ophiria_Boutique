@@ -33,6 +33,7 @@
   <nav class="nav" id="nav" aria-label="Menu principal"></nav>
   <main id="main"><div class="empty">Chargement des articles…</div></main>
 </div>
+<footer class="foot" id="foot"></footer>
 <div id="layer"></div>
 <div id="toast" class="toast" hidden></div>
 
@@ -46,6 +47,7 @@ var B = window.B, sb = B.sb, esc = B.esc, money = B.money, toast = B.toast;
 var $ = function (s) { return document.querySelector(s); };
 var CART_KEY = 'boutique-panier-v1';
 var PAGE = 24;
+var NEWCAT = 'Nouveautés', NEW_DAYS = 14;
 
 var SET = { shop_name: 'Boutique', currency: 'FCFA', momo_number: '', momo_name: '', momo_ops: '', whatsapp: '', groups: '', info_delivery: '', hold_hours: 6 };
 var PRODUCTS = [];
@@ -80,6 +82,8 @@ function clampCart() {
   });
   saveCart();
 }
+function isNew(p) { return p.created_at && Date.now() - new Date(p.created_at).getTime() < NEW_DAYS * 864e5; }
+function hasNew() { return PRODUCTS.some(function (p) { return isNew(p) && B.totalStock(p) > 0; }); }
 function groups() { return SET.groups.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
 // Le stock exact n'est montre que lorsqu'il devient faible.
 function stockLabel(n) {
@@ -131,6 +135,13 @@ function nav() {
     '<a href="#infos"' + (ui.view === 'infos' ? ' aria-current="page"' : '') + '>Paiement &amp; livraison</a>' +
     (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
 }
+function foot() {
+  var wa = waLink('Bonjour, j\'ai une question.');
+  $('#foot').innerHTML = '<span class="logo-sm"><img src="logo.jpg" width="700" height="406" alt="Ophiria Boutique"></span>' +
+    '<p class="tag">Style · Élégance · Confiance</p>' +
+    '<nav aria-label="Pied de page"><a href="#boutique">Boutique</a><a href="#infos">Paiement &amp; livraison</a>' + (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</nav>' +
+    '<p class="copy">© ' + new Date().getFullYear() + ' ' + esc(SET.shop_name) + '</p>';
+}
 function waFab() {
   var wa = waLink('Bonjour, j\'ai une question.');
   if (!wa || ui.drawer) return '';
@@ -170,19 +181,20 @@ function cats() {
   return out;
 }
 function shell() {
-  return '<div class="tools"><input type="search" id="q" placeholder="Rechercher un article" aria-label="Rechercher un article" value="' + esc(ui.q) + '"></div><div class="chips" id="chips"></div>' +
+  return '<div id="hero"></div><div class="tools"><input type="search" id="q" placeholder="Rechercher un article" aria-label="Rechercher un article" value="' + esc(ui.q) + '"></div><div class="chips" id="chips"></div>' +
     '<div class="grid" id="grid"></div><div id="more"></div>';
 }
 function chips() {
   var el = $('#chips'); if (!el) return;
-  el.innerHTML = ['Tout'].concat(cats()).map(function (c) {
+  if (ui.cat === NEWCAT && !hasNew()) ui.cat = 'Tout';
+  el.innerHTML = ['Tout'].concat(hasNew() ? [NEWCAT] : []).concat(cats()).map(function (c) {
     return '<button class="chip" data-act="cat" data-c="' + esc(c) + '" aria-pressed="' + (ui.cat === c) + '">' + esc(c) + '</button>';
   }).join('');
 }
 function filtered() {
   var q = ui.q.trim().toLowerCase();
   var list = PRODUCTS.filter(function (p) {
-    return (ui.cat === 'Tout' || p.category === ui.cat) && (!q || p.name.toLowerCase().indexOf(q) >= 0);
+    return (ui.cat === 'Tout' || (ui.cat === NEWCAT ? isNew(p) : p.category === ui.cat)) && (!q || p.name.toLowerCase().indexOf(q) >= 0);
   });
   // Les articles epuises passent apres les autres (le tri garde l'ordre d'origine).
   return list.filter(function (p) { return B.totalStock(p) > 0; }).concat(list.filter(function (p) { return B.totalStock(p) <= 0; }));
@@ -213,8 +225,8 @@ function gallery(p) {
 function card(p) {
   var st = buyState(p), g = gallery(p), href = '#a-' + p.id;
   var tile = g.length
-    ? '<a class="tile" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '"><img src="' + esc(g[0].thumb) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' + (g.length > 1 ? '<span class="count">' + g.length + ' photos</span>' : '') + '</a>'
-    : '<a class="tile ph" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '">' + esc(p.category) + '</a>';
+    ? '<a class="tile" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '">' + (isNew(p) && B.totalStock(p) > 0 ? '<span class="badge">Nouveau</span>' : '') + '<img src="' + esc(g[0].thumb) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' + (g.length > 1 ? '<span class="count">' + g.length + ' photos</span>' : '') + '</a>'
+    : '<a class="tile ph" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '">' + (isNew(p) && B.totalStock(p) > 0 ? '<span class="badge">Nouveau</span>' : '') + esc(p.category) + '</a>';
   return '<article class="card' + (B.totalStock(p) <= 0 ? ' out' : '') + '" id="a-' + p.id + '">' + tile + '<div class="body">' +
     '<h3><a class="plain" href="' + href + '">' + esc(p.name) + '</a></h3><div class="price">' + money(p.price) + '</div>' +
     sizeButtons(p, st) + stockLabel(st.n) +
@@ -233,7 +245,7 @@ function loadDesc(id) {
 function detailHTML(p) {
   var st = buyState(p), g = gallery(p), i = Math.min(ui.gi, Math.max(0, g.length - 1)), d = ui.desc[p.id];
   var gal = g.length
-    ? '<div class="gal" id="gal"><button class="gmain" data-act="zoom" data-src="' + esc(g[i].full) + '" aria-label="Agrandir la photo"><img src="' + esc(g[i].full) + '" alt="' + esc(p.name) + '" decoding="async"></button>' +
+    ? '<div class="gal" id="gal">' + (isNew(p) && B.totalStock(p) > 0 ? '<span class="badge">Nouveau</span>' : '') + '<button class="gmain" data-act="zoom" data-src="' + esc(g[i].full) + '" aria-label="Agrandir la photo"><img src="' + esc(g[i].full) + '" alt="' + esc(p.name) + '" decoding="async"></button>' +
       (g.length > 1 ? '<button class="gnav prev" data-act="gstep" data-d="-1" aria-label="Photo précédente">‹</button><button class="gnav next" data-act="gstep" data-d="1" aria-label="Photo suivante">›</button><span class="count">' + (i + 1) + ' / ' + g.length + '</span>' : '') + '</div>' +
       (g.length > 1 ? '<div class="gthumbs">' + g.map(function (x, k) {
         return '<button data-act="gimg" data-i="' + k + '" aria-label="Photo ' + (k + 1) + '" aria-pressed="' + (k === i) + '"><img src="' + esc(x.thumb) + '" alt=""></button>';
@@ -254,8 +266,14 @@ function detail() {
   $('#main').innerHTML = detailHTML(p);
   loadDesc(p.id);
 }
+function heroHTML() {
+  return '<section class="hero"><span class="eyebrow">Ophiria Boutique</span><h2>Style, élégance, confiance</h2>' +
+    '<p>Choisissez vos articles, payez par Mobile Money et recevez votre commande.</p>' +
+    (hasNew() ? '<button class="btn gold" data-act="cat" data-c="' + NEWCAT + '">Voir les nouveautés</button>' : '') + '</section>';
+}
 function grid() {
   if (ui.detail) { detail(); return; }
+  var hero = $('#hero'); if (hero) hero.innerHTML = ui.cat === 'Tout' && !ui.q.trim() ? heroHTML() : '';
   var el = $('#grid'); if (!el) return;
   var list = filtered(), part = list.slice(0, ui.shown);
   el.innerHTML = part.length ? part.map(card).join('') :
@@ -263,7 +281,7 @@ function grid() {
   $('#more').innerHTML = list.length > part.length ? '<button class="btn more" data-act="more">Voir plus d\'articles</button>' : '';
 }
 function draw() {
-  nav();
+  nav(); foot();
   document.title = ui.detail && P(ui.detail) ? P(ui.detail).name + ' · ' + SET.shop_name : SET.shop_name;
   if (ui.detail) { detail(); cartbar(); return; }
   if (ui.view === 'infos') { $('#main').innerHTML = infosHTML(); cartbar(); return; }
@@ -309,7 +327,7 @@ function drawerHTML() {
       '<span class="small muted">par ' + esc(SET.momo_ops) + ' au numéro</span><div class="bignum">' + esc(SET.momo_number || 'à venir') + '</div>' +
       '<div class="small">Au nom de <b>' + esc(SET.momo_name) + '</b></div>' +
       (SET.momo_number ? '<button class="btn sm" type="button" data-act="copynum" style="justify-self:start">Copier le numéro</button>' : '') + '</div>' +
-      '<form class="form" id="pf2" novalidate><b>2. Capture d\'écran de la preuve d\'envoi</b><label class="filebtn" for="f-proof"><span>' + (ui.proofUrl ? '✓ Capture ajoutée · toucher pour changer' : '📷 Ajouter ma capture d\'écran') + '</span><input id="f-proof" type="file" accept="image/*"></label>' +
+      '<form class="form" id="pf2" novalidate><b>2. Capture d\'écran de la preuve d\'envoi</b><label class="filebtn" for="f-proof"><span>' + (ui.proofUrl ? '✓ Capture ajoutée · toucher pour changer' : 'Ajouter ma capture d\'écran') + '</span><input id="f-proof" type="file" accept="image/*"></label>' +
       (ui.proofUrl ? '<img class="proof" src="' + esc(ui.proofUrl) + '" alt="Aperçu de la capture">' : '') +
       '<label>ID de la transaction (facultatif)<input id="f-ref" maxlength="80" value="' + esc(d.ref) + '"></label>' +
       '<div class="err" id="co-err">' + esc(ui.err) + '</div>' +
