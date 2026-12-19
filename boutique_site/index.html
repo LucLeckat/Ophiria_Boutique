@@ -252,7 +252,7 @@ function detailHTML(p) {
       }).join('') + '</div>' : '')
     : '<div class="gal"><div class="tile ph gmain">' + esc(p.category) + '</div></div>';
   var out = B.totalStock(p) <= 0;
-  return '<article class="detail' + (out ? ' out' : '') + '" id="a-' + p.id + '"><button class="btn sm backbtn" data-act="back">← Tous les articles</button>' +
+  return '<article class="detail' + (out ? ' out' : '') + '" id="a-' + p.id + '"><button class="btn sm backbtn" data-act="back">Tous les articles</button>' +
     '<div class="dgrid"><div>' + gal + '</div><div class="dinfo">' +
     '<span class="small muted">' + esc(p.category) + '</span><h2>' + esc(p.name) + '</h2><div class="price big">' + money(p.price) + '</div>' + stockLabel(st.n) +
     (d ? '<p class="note">' + esc(d) + '</p>' : '') +
