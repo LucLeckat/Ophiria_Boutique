@@ -8,7 +8,7 @@
 @media (prefers-color-scheme: dark){:root{
   --bg:#0d0d0e; --surface:#171718; --fg:#f3f0e8; --muted:#a29d90; --line:#2c2b2a;
   --accent:#d4b25c; --accent-fg:#141414; --gold:#d4b25c; --gold-ink:#d4b25c;
-  --ok:#4cc38a; --warn:#e5a24a; --bad:#ef7b6e; --info:#8d9bff; --violet:#c79bf0; color-scheme:dark}}
+  --ok:#4cc38a; --warn:#e5a24a; --bad:#ef7b6e; --info:#8d9bff; --violet:#c79bf0; color-scheme:light}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
@@ -193,7 +193,7 @@ a.plain{color:inherit;text-decoration:none}
 .imgs .linkbtn{min-height:32px;font-size:12.5px;text-align:left}
 
 /* ---------- Habillage Ophiria ---------- */
-:root{--serif:'Didot','Bodoni 72','Bodoni MT','Playfair Display','Cormorant Garamond','Times New Roman',serif}
+:root{--serif:'Didot','Bodoni 72','Bodoni MT','Playfair Display','Times New Roman',serif}
 h1,h2,h3{font-family:var(--serif);font-weight:600;letter-spacing:.01em}
 .card h3{font-size:17px;font-weight:600}
 .drawer h2,.infos h2{letter-spacing:.02em}
