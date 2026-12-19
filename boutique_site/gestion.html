@@ -40,7 +40,7 @@ var SET = null, ORDERS = [], PRODUCTS = [];
 var STATS = { pending: 0, paid: 0, today: 0, ca: 0 };
 var ui = { tab: 'orders', of: 'toutes', oq: '', from: '', to: '', total: 0, oreq: 0, loading: false, loadErr: false, more: false, refreshing: false, exporting: false,
   confirm: null, proofOpen: null, proofUrls: {}, edit: null, adding: false,
-  img: undefined, sound: lsGet('boutique-son') !== '0', user: null, channel: null, timer: null, busy: false, searchTimer: null };
+  imgs: undefined, sound: lsGet('boutique-son') !== '0', user: null, channel: null, timer: null, busy: false, searchTimer: null };
 var audioCtx = null;
 
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -136,7 +136,7 @@ async function loadStats() {
     ca: (rs[3].data || []).reduce(function (t, o) { return t + o.total; }, 0) };
 }
 async function loadProducts() {
-  var r = await sb.from('products').select('*, product_sizes(id,size,stock,sort)').order('created_at', { ascending: false });
+  var r = await sb.from('products').select('*, product_sizes(id,size,stock,sort), product_images(id,image_path,thumb_path,sort)').order('created_at', { ascending: false });
   if (r.error) throw r.error;
   PRODUCTS = r.data;
 }
@@ -364,9 +364,30 @@ function stockCell(p) {
     return '<label class="szin">' + (s.size === 'unique' ? '' : esc(s.size)) + '<input type="number" min="0" step="1" value="' + s.stock + '" data-act="qty" data-id="' + s.id + '" aria-label="Stock ' + esc(p.name) + ' ' + esc(s.size) + '"></label>';
   }).join('');
 }
+/* Photos de l'article en cours d'edition : la premiere est la photo principale (4 au plus). */
+function imgs() {
+  if (ui.imgs === undefined) {
+    var e = ui.edit ? PRODUCTS.find(function (p) { return p.id === ui.edit; }) : null, l = [];
+    if (e && (e.image_path || e.thumb_path)) l.push({ url: B.publicUrl(e.thumb_path || e.image_path), path: e.image_path, thumb: e.thumb_path, id: null });
+    if (e) (e.product_images || []).slice().sort(function (a, b) { return a.sort - b.sort; }).forEach(function (x) {
+      l.push({ url: B.publicUrl(x.thumb_path || x.image_path), path: x.image_path, thumb: x.thumb_path, id: x.id });
+    });
+    ui.imgs = l.slice(0, 4);
+  }
+  return ui.imgs;
+}
+function imgsHTML() {
+  var l = imgs();
+  return '<div class="imgs">' + l.map(function (x, i) {
+    return '<figure><img class="thumb lg" src="' + esc(x.url) + '" alt="Photo ' + (i + 1) + '"><figcaption>' + (i === 0 ? 'Photo principale' : 'Photo ' + (i + 1)) + '</figcaption>' +
+      (i > 0 ? '<button class="linkbtn" type="button" data-act="imgfirst" data-i="' + i + '">Mettre en premier</button>' : '') +
+      '<button class="linkbtn" type="button" data-act="rmimg" data-i="' + i + '">Retirer</button></figure>';
+  }).join('') + '</div>' +
+    (l.length < 4 ? '<label>' + (l.length ? 'Ajouter une photo' : 'Photo de l\'article') + ' (' + l.length + '/4)<input id="p-img" type="file" accept="image/*" multiple></label>' : '<div class="small muted">4 photos sur 4.</div>');
+}
+function drawImgs() { var el = $('#p-imgs'); if (el) el.innerHTML = imgsHTML(); }
 function stockHTML() {
   var e = ui.edit ? PRODUCTS.find(function (p) { return p.id === ui.edit; }) : null;
-  var img = ui.img !== undefined ? ui.img : (e ? B.publicUrl(e.thumb_path || e.image_path) : '');
   var form = '';
   if (ui.adding || e) {
     var single = e && !B.hasSizes(e) ? B.totalStock(e) : '';
@@ -377,8 +398,8 @@ function stockHTML() {
       '<div class="two"><label>Prix (' + esc(SET.currency) + ')<input id="p-price" type="number" min="0" step="1" required value="' + (e ? e.price : '') + '"></label>' +
       '<label>Quantité en stock<input id="p-stock" type="number" min="0" step="1" value="' + single + '" placeholder="Si pas de tailles"></label></div>' +
       '<label>Tailles et quantités, par exemple S:2, M:3, L:1 (laisser vide s\'il n\'y a pas de tailles)<input id="p-sizes" value="' + esc(e ? sizesText(e) : '') + '"></label>' +
-      '<label>Photo de l\'article<input id="p-img" type="file" accept="image/*"></label>' +
-      '<div id="p-prev">' + (img ? '<img class="thumb lg" src="' + esc(img) + '" alt="Aperçu"> <button class="linkbtn small" type="button" data-act="rmimg">Retirer la photo</button>' : '') + '</div>' +
+      '<div class="form" style="gap:6px"><b class="small">Photos (4 au maximum, la première est la photo principale)</b><div id="p-imgs">' + imgsHTML() + '</div></div>' +
+      '<label>Description (matière, dimensions, couleurs, conseils…)<textarea id="p-desc" rows="4" maxlength="2000">' + esc(e ? e.description : '') + '</textarea></label>' +
       '<label>Lien de la vidéo (facultatif)<input id="p-video" type="url" placeholder="https://" value="' + esc(e && e.video_url) + '"></label>' +
       '<label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" id="p-active"' + (!e || e.active ? ' checked' : '') + '> Visible dans la boutique</label>' +
       '<div class="err" id="p-err"></div><div class="row" style="justify-content:flex-start"><button class="btn p" id="p-save" type="submit">' + (e ? 'Enregistrer' : 'Ajouter') + '</button>' +
@@ -416,23 +437,31 @@ async function saveProduct() {
   if (!name || !cat || isNaN(price)) { err.textContent = 'Indiquez un nom, une catégorie et un prix.'; return; }
   ui.busy = true; btn.disabled = true; btn.textContent = 'Enregistrement…'; err.textContent = '';
   try {
-    var id = e ? e.id : B.uuid(), imgPath = e ? e.image_path : null, thumbPath = e ? e.thumb_path : null, old = [];
+    var id = e ? e.id : B.uuid(), list = imgs().slice(), oldFiles = [];
     var video = $('#p-video').value.trim() || null, active = $('#p-active').checked;
-    if (ui.img !== undefined) {
-      if (imgPath) old.push(imgPath); if (thumbPath) old.push(thumbPath);
-      imgPath = thumbPath = null;
-      if (ui.img && ui.imgBlobs) {
-        var stamp = Date.now().toString(36);
-        imgPath = id + '-' + stamp + '.jpg'; thumbPath = id + '-' + stamp + '-t.jpg';
-        var u1 = await sb.storage.from('products').upload(imgPath, ui.imgBlobs.full, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
-        if (u1.error) throw u1.error;
-        var u2 = await sb.storage.from('products').upload(thumbPath, ui.imgBlobs.thumb, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
-        if (u2.error) throw u2.error;
-      }
+    if (e) { oldFiles = [e.image_path, e.thumb_path].concat((e.product_images || []).reduce(function (a, x) { return a.concat([x.image_path, x.thumb_path]); }, [])).filter(Boolean); }
+    var stamp = Date.now().toString(36);
+    for (var k = 0; k < list.length; k++) {
+      var it = list[k];
+      if (!it.blobs) continue;
+      var pa = id + '-' + stamp + '-' + k + '.jpg', pt = id + '-' + stamp + '-' + k + '-t.jpg';
+      var u1 = await sb.storage.from('products').upload(pa, it.blobs.full, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+      if (u1.error) throw u1.error;
+      var u2 = await sb.storage.from('products').upload(pt, it.blobs.thumb, { contentType: 'image/jpeg', upsert: true, cacheControl: '31536000' });
+      if (u2.error) throw u2.error;
+      it.path = pa; it.thumb = pt;
     }
-    var row = { id: id, name: name, category: cat, price: price, image_path: imgPath, thumb_path: thumbPath, video_url: video, active: active };
+    var cover = list[0] || null;
+    var row = { id: id, name: name, category: cat, price: price, image_path: cover ? cover.path : null, thumb_path: cover ? cover.thumb : null,
+      description: $('#p-desc').value.trim(), video_url: video, active: active };
     var r = e ? await sb.from('products').update(row).eq('id', id) : await sb.from('products').insert(row);
     if (r.error) throw r.error;
+    var extra = list.slice(1).map(function (x, k) { return { id: x.id || B.uuid(), product_id: id, image_path: x.path, thumb_path: x.thumb, sort: k + 1 }; });
+    if (extra.length) { var ui2 = await sb.from('product_images').upsert(extra, { onConflict: 'id' }); if (ui2.error) throw ui2.error; }
+    var goneImg = (e ? e.product_images || [] : []).filter(function (x) { return !extra.some(function (y) { return y.id === x.id; }); }).map(function (x) { return x.id; });
+    if (goneImg.length) { var di = await sb.from('product_images').delete().in('id', goneImg); if (di.error) throw di.error; }
+    var kept = {}; list.forEach(function (x) { kept[x.path] = 1; kept[x.thumb] = 1; });
+    var old = oldFiles.filter(function (f) { return !kept[f]; });
     var rows = sizes.map(function (s) { return { product_id: id, size: s.size, stock: s.stock, sort: s.sort }; });
     var up = await sb.from('product_sizes').upsert(rows, { onConflict: 'product_id,size' });
     if (up.error) throw up.error;
@@ -442,7 +471,7 @@ async function saveProduct() {
       if (gone.length) { var d = await sb.from('product_sizes').delete().in('id', gone); if (d.error) throw d.error; }
     }
     if (old.length) sb.storage.from('products').remove(old);
-    ui.edit = null; ui.adding = false; ui.img = undefined; ui.imgBlobs = null;
+    ui.edit = null; ui.adding = false; ui.imgs = undefined;
     await loadProducts(); ui.busy = false; draw(); toast('Article enregistré');
   } catch (x) {
     ui.busy = false; console.error(x);
@@ -453,7 +482,7 @@ async function saveProduct() {
 async function deleteProduct(p) {
   var r = await sb.from('products').delete().eq('id', p.id);
   if (r.error) { fail('Suppression impossible', r.error); return; }
-  var files = [p.image_path, p.thumb_path].filter(Boolean);
+  var files = [p.image_path, p.thumb_path].concat((p.product_images || []).reduce(function (a, x) { return a.concat([x.image_path, x.thumb_path]); }, [])).filter(Boolean);
   if (files.length) sb.storage.from('products').remove(files);
   await loadProducts(); ui.confirm = null; draw(); toast('Article supprimé');
 }
@@ -504,7 +533,7 @@ document.addEventListener('click', async function (e) {
     if (ui.channel) { try { sb.removeChannel(ui.channel); } catch (x) {} ui.channel = null; }
     clearInterval(ui.timer); await sb.auth.signOut(); $('#who').hidden = true; $('#main').innerHTML = loginHTML();
   }
-  else if (a === 'tab') { ui.tab = t.dataset.t; ui.confirm = null; ui.edit = null; ui.adding = false; ui.img = undefined; draw(); if (ui.tab === 'orders') refresh(true); }
+  else if (a === 'tab') { ui.tab = t.dataset.t; ui.confirm = null; ui.edit = null; ui.adding = false; ui.imgs = undefined; draw(); if (ui.tab === 'orders') refresh(true); }
   else if (a === 'more') {
     if (ui.more) return;
     ui.more = true; ordersList();
@@ -524,10 +553,11 @@ document.addEventListener('click', async function (e) {
     if (ui.confirm !== id) { ui.confirm = id; ordersList(); return; }
     setStatus(id, 'annulée', 'Commande annulée, stock remis en rayon');
   }
-  else if (a === 'newp') { ui.adding = true; ui.edit = null; ui.img = undefined; draw(); $('#p-name').focus(); }
-  else if (a === 'edit') { ui.edit = id; ui.adding = false; ui.img = undefined; draw(); $('#p-name').focus(); }
-  else if (a === 'canceledit') { ui.edit = null; ui.adding = false; ui.img = undefined; draw(); }
-  else if (a === 'rmimg') { ui.img = ''; ui.imgBlobs = null; $('#p-prev').innerHTML = ''; }
+  else if (a === 'newp') { ui.adding = true; ui.edit = null; ui.imgs = undefined; draw(); $('#p-name').focus(); }
+  else if (a === 'edit') { ui.edit = id; ui.adding = false; ui.imgs = undefined; draw(); $('#p-name').focus(); }
+  else if (a === 'canceledit') { ui.edit = null; ui.adding = false; ui.imgs = undefined; draw(); }
+  else if (a === 'rmimg') { imgs().splice(+t.dataset.i, 1); drawImgs(); }
+  else if (a === 'imgfirst') { var l = imgs(), it = l.splice(+t.dataset.i, 1)[0]; l.unshift(it); drawImgs(); }
   else if (a === 'toggle') {
     p = PRODUCTS.find(function (x) { return x.id === id; });
     var r = await sb.from('products').update({ active: !p.active }).eq('id', id);
@@ -560,12 +590,15 @@ document.addEventListener('change', async function (e) {
     await loadProducts(); draw(); toast('Stock mis à jour');
   }
   else if (t.id === 'p-img' && t.files[0]) {
+    var room = 4 - imgs().length, files = Array.prototype.slice.call(t.files, 0, room);
     try {
-      var full = await B.shrink(t.files[0], 900, 0.72), thumb = await B.shrink(t.files[0], 420, 0.7);
-      ui.imgBlobs = { full: full, thumb: thumb };
-      ui.img = URL.createObjectURL(thumb);
-      $('#p-prev').innerHTML = '<img class="thumb lg" src="' + ui.img + '" alt="Aperçu"> <button class="linkbtn small" type="button" data-act="rmimg">Retirer la photo</button>';
-    } catch (x) { $('#p-err').textContent = 'Cette image ne peut pas être lue.'; }
+      for (var i = 0; i < files.length; i++) {
+        var full = await B.shrink(files[i], 900, 0.72), thumb = await B.shrink(files[i], 420, 0.7);
+        imgs().push({ url: URL.createObjectURL(thumb), blobs: { full: full, thumb: thumb } });
+      }
+      drawImgs();
+      if (t.files.length > files.length) $('#p-err').textContent = 'Seules 4 photos sont gardées : les photos en trop ont été ignorées.';
+    } catch (x) { drawImgs(); $('#p-err').textContent = 'Une image ne peut pas être lue.'; }
   }
 });
 document.addEventListener('submit', async function (e) {
