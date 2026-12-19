@@ -5,7 +5,7 @@
   --ok:#1a7f4b; --warn:#a85f00; --bad:#c0392b; --info:#3f4fcf; --violet:#8a3fc0;
   color-scheme:light;
 }
-@media (prefers-color-scheme: light){:root{
+@media (prefers-color-scheme: dark){:root{
   --bg:#0d0d0e; --surface:#171718; --fg:#f3f0e8; --muted:#a29d90; --line:#2c2b2a;
   --accent:#d4b25c; --accent-fg:#141414; --gold:#d4b25c; --gold-ink:#d4b25c;
   --ok:#4cc38a; --warn:#e5a24a; --bad:#ef7b6e; --info:#8d9bff; --violet:#c79bf0; color-scheme:dark}}
@@ -163,3 +163,31 @@ a{color:var(--gold-ink)}
 .cartbar{gap:12px}
 @media (max-width:640px){.stats{grid-template-columns:1fr 1fr}.stat{padding:10px 12px}.stat b{font-size:20px}}
 @media (max-width:640px){.seg.tabs button{padding:7px 9px;font-size:13.5px}}
+
+/* Page de detail et galerie */
+a.tile{text-decoration:none;position:relative}
+a.plain{color:inherit;text-decoration:none}
+.count{position:absolute;right:8px;bottom:8px;background:rgb(20 20 20/.75);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
+.detail .backbtn{margin-bottom:12px;min-height:44px}
+.dgrid{display:grid;gap:16px}
+@media (min-width:760px){.dgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}}
+.gal{position:relative;border-radius:14px;overflow:hidden;background:var(--line);aspect-ratio:1/1}
+.gmain{display:block;width:100%;height:100%;border:0;padding:0;background:none;cursor:zoom-in}
+.gmain img{width:100%;height:100%;object-fit:cover;display:block}
+.gal .tile.ph{height:100%;align-items:center;justify-content:center}
+.gnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgb(255 255 255/.9);color:#141414;font-size:28px;line-height:1;padding:0 0 3px}
+.gnav.prev{left:8px}.gnav.next{right:8px}
+.gthumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.gthumbs button{aspect-ratio:1/1;border:2px solid transparent;border-radius:10px;padding:0;overflow:hidden;background:var(--line)}
+.gthumbs button[aria-pressed="true"]{border-color:var(--gold)}
+.gthumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.dinfo{display:grid;gap:10px;align-content:start}
+.dinfo h2{font-size:26px}
+.price.big{font-size:22px}
+.dinfo .btn.p{padding:14px;font-size:16px}
+.detail.out .gal img{filter:grayscale(1);opacity:.6}
+.imgs{display:flex;gap:10px;flex-wrap:wrap}
+.imgs figure{margin:0;display:grid;gap:4px;justify-items:start;width:92px}
+.imgs .thumb.lg{width:92px;height:92px;margin:0}
+.imgs figcaption{font-size:12px;color:var(--muted)}
+.imgs .linkbtn{min-height:32px;font-size:12.5px;text-align:left}
