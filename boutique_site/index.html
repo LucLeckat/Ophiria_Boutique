@@ -45,16 +45,23 @@
 'use strict';
 var B = window.B, sb = B.sb, esc = B.esc, money = B.money, toast = B.toast;
 var $ = function (s) { return document.querySelector(s); };
-var CART_KEY = 'boutique-panier-v1';
+var CART_KEY = 'boutique-panier-v1', FAV_KEY = 'boutique-favoris-v1';
 var PAGE = 24;
 var NEWCAT = 'Nouveautés', NEW_DAYS = 14;
 
 var SET = { shop_name: 'Boutique', currency: 'FCFA', momo_number: '', momo_name: '', momo_ops: '', whatsapp: '', groups: '', info_delivery: '', hold_hours: 6 };
 var PRODUCTS = [];
 var ui = { cat: 'Tout', q: '', shown: PAGE, cart: loadCart(), sel: {}, drawer: false, step: 'cart',
-  draft: {}, proofBlob: null, proofUrl: '', proofPath: '', err: '', busy: false, done: null, zoom: null, view: 'shop', detail: null, gi: 0, desc: {}, back: 0 };
+  draft: {}, proofBlob: null, proofUrl: '', proofPath: '', err: '', busy: false, done: null, zoom: null, view: 'shop', detail: null, gi: 0, desc: {}, back: 0, ret: '#boutique', favs: loadFavs() };
 
 function loadCart() { try { return JSON.parse(localStorage.getItem(CART_KEY) || '{}'); } catch (e) { return {}; } }
+function loadFavs() { try { var a = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); var o = {}; (Array.isArray(a) ? a : []).forEach(function (id) { o[id] = 1; }); return o; } catch (e) { return {}; } }
+function saveFavs() { try { localStorage.setItem(FAV_KEY, JSON.stringify(Object.keys(ui.favs))); } catch (e) {} }
+function favCount() { return Object.keys(ui.favs).filter(function (id) { return P(id); }).length; }
+// Retire des favoris les articles qui n'existent plus ou ne sont plus visibles.
+function clampFavs() { var ch = false; Object.keys(ui.favs).forEach(function (id) { if (!P(id)) { delete ui.favs[id]; ch = true; } }); if (ch) saveFavs(); }
+var HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+function heart(on) { return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="' + HEART + '" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'; }
 function saveCart() { try { localStorage.setItem(CART_KEY, JSON.stringify(ui.cart)); } catch (e) {} }
 function P(id) { return PRODUCTS.find(function (p) { return p.id === id; }); }
 function sizeRec(p, size) { return (p.product_sizes || []).find(function (s) { return s.size === size; }); }
@@ -114,7 +121,7 @@ async function load() {
   document.title = SET.shop_name;
   $('#brand').textContent = SET.shop_name;
   PRODUCTS = r[1].data;
-  clampCart();
+  clampCart(); clampFavs();
 }
 async function boot() {
   try { await load(); }
@@ -132,6 +139,7 @@ function waLink(text) { var n = waNum(); return n ? 'https://wa.me/' + n + (text
 function nav() {
   var wa = waLink('Bonjour, j\'ai une question.');
   $('#nav').innerHTML = '<a href="#boutique"' + (ui.view === 'shop' ? ' aria-current="page"' : '') + '>Boutique</a>' +
+    '<a href="#favoris"' + (ui.view === 'favs' ? ' aria-current="page"' : '') + '>Favoris' + (favCount() ? ' (' + favCount() + ')' : '') + '</a>' +
     '<a href="#infos"' + (ui.view === 'infos' ? ' aria-current="page"' : '') + '>Paiement &amp; livraison</a>' +
     (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '');
 }
@@ -139,7 +147,7 @@ function foot() {
   var wa = waLink('Bonjour, j\'ai une question.');
   $('#foot').innerHTML = '<span class="logo-sm"><img src="logo.jpg" width="700" height="406" alt="Ophiria Boutique"></span>' +
     '<p class="tag">Style · Élégance · Confiance</p>' +
-    '<nav aria-label="Pied de page"><a href="#boutique">Boutique</a><a href="#infos">Paiement &amp; livraison</a>' + (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</nav>' +
+    '<nav aria-label="Pied de page"><a href="#boutique">Boutique</a><a href="#favoris">Favoris</a><a href="#infos">Paiement &amp; livraison</a>' + (wa ? '<a href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</nav>' +
     '<p class="copy">© ' + new Date().getFullYear() + ' ' + esc(SET.shop_name) + '</p>';
 }
 function waFab() {
@@ -227,7 +235,8 @@ function card(p) {
   var tile = g.length
     ? '<a class="tile" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '">' + (isNew(p) && B.totalStock(p) > 0 ? '<span class="badge">Nouveau</span>' : '') + '<img src="' + esc(g[0].thumb) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' + (g.length > 1 ? '<span class="count">' + g.length + ' photos</span>' : '') + '</a>'
     : '<a class="tile ph" href="' + href + '" aria-label="Voir les détails : ' + esc(p.name) + '">' + (isNew(p) && B.totalStock(p) > 0 ? '<span class="badge">Nouveau</span>' : '') + esc(p.category) + '</a>';
-  return '<article class="card' + (B.totalStock(p) <= 0 ? ' out' : '') + '" id="a-' + p.id + '">' + tile + '<div class="body">' +
+  var fav = '<button class="fav" data-act="fav" data-id="' + p.id + '" aria-pressed="' + !!ui.favs[p.id] + '" aria-label="' + (ui.favs[p.id] ? 'Retirer des favoris' : 'Ajouter aux favoris') + ' : ' + esc(p.name) + '">' + heart(!!ui.favs[p.id]) + '</button>';
+  return '<article class="card' + (B.totalStock(p) <= 0 ? ' out' : '') + '" id="a-' + p.id + '">' + tile + fav + '<div class="body">' +
     '<h3><a class="plain" href="' + href + '">' + esc(p.name) + '</a></h3><div class="price">' + money(p.price) + '</div>' +
     sizeButtons(p, st) + stockLabel(st.n) +
     '<div class="links"><a href="' + href + '">Détails</a>' + videoLink(p) + '</div>' +
@@ -258,6 +267,7 @@ function detailHTML(p) {
     (d ? '<p class="note">' + esc(d) + '</p>' : '') +
     sizeButtons(p, st) +
     '<button class="btn p" data-act="add" data-id="' + p.id + '"' + (st.off ? ' disabled' : '') + '>' + st.label + '</button>' +
+    '<button class="btn favbtn" data-act="fav" data-id="' + p.id + '" aria-pressed="' + !!ui.favs[p.id] + '">' + heart(!!ui.favs[p.id]) + '<span>' + (ui.favs[p.id] ? 'Retirer des favoris' : 'Ajouter aux favoris') + '</span></button>' +
     '<div class="links">' + videoLink(p) + '<button class="linkbtn" data-act="share" data-id="' + p.id + '">Copier le lien</button></div>' +
     '</div></div></article>';
 }
@@ -275,6 +285,13 @@ function grid() {
   if (ui.detail) { detail(); return; }
   var hero = $('#hero'); if (hero) hero.innerHTML = ui.cat === 'Tout' && !ui.q.trim() ? heroHTML() : '';
   var el = $('#grid'); if (!el) return;
+  if (ui.view === 'favs') {
+    var fl = PRODUCTS.filter(function (p) { return ui.favs[p.id]; });
+    fl = fl.filter(function (p) { return B.totalStock(p) > 0; }).concat(fl.filter(function (p) { return B.totalStock(p) <= 0; }));
+    el.innerHTML = fl.length ? fl.map(card).join('') :
+      '<div class="empty" style="grid-column:1/-1">Vous n\'avez pas encore de favoris.<br>Touchez le cœur d\'un article pour le retrouver ici.<br><br><button class="btn p" data-act="gohome">Voir les articles</button></div>';
+    return;
+  }
   var list = filtered(), part = list.slice(0, ui.shown);
   el.innerHTML = part.length ? part.map(card).join('') :
     '<div class="empty" style="grid-column:1/-1">' + (PRODUCTS.length ? 'Aucun article ne correspond à cette recherche.' : 'Les articles arrivent bientôt. Revenez dans un instant.') + '</div>';
@@ -282,8 +299,9 @@ function grid() {
 }
 function draw() {
   nav(); foot();
-  document.title = ui.detail && P(ui.detail) ? P(ui.detail).name + ' · ' + SET.shop_name : SET.shop_name;
+  document.title = ui.detail && P(ui.detail) ? P(ui.detail).name + ' · ' + SET.shop_name : ui.view === 'favs' ? 'Mes favoris · ' + SET.shop_name : SET.shop_name;
   if (ui.detail) { detail(); cartbar(); return; }
+  if (ui.view === 'favs') { $('#main').innerHTML = '<h2 class="ptitle">Mes favoris</h2><div class="grid" id="grid"></div>'; grid(); cartbar(); return; }
   if (ui.view === 'infos') { $('#main').innerHTML = infosHTML(); cartbar(); return; }
   $('#main').innerHTML = shell();
   chips(); grid(); cartbar();
@@ -414,8 +432,8 @@ async function submitOrder() {
 /* ---------- Lien direct vers un article ---------- */
 function fromHash() {
   var m = location.hash.match(/^#a-(.+)$/);
-  ui.view = location.hash === '#infos' ? 'infos' : 'shop';
-  ui.detail = ui.view === 'shop' && m && P(m[1]) ? m[1] : null;
+  ui.view = location.hash === '#infos' ? 'infos' : location.hash === '#favoris' ? 'favs' : 'shop';
+  ui.detail = m && P(m[1]) && ui.view === 'shop' ? m[1] : null;
   ui.gi = 0;
   if (location.hash === '#boutique') history.replaceState(null, '', location.pathname + location.search);
   ui.shown = PAGE;
@@ -439,7 +457,7 @@ function gstep(d) {
 })();
 document.addEventListener('click', function (e) {
   var link = e.target.closest('a[href^="#a-"]');
-  if (link && !ui.detail && ui.view === 'shop') ui.back = window.scrollY;
+  if (link && !ui.detail && (ui.view === 'shop' || ui.view === 'favs')) { ui.back = window.scrollY; ui.ret = ui.view === 'favs' ? '#favoris' : '#boutique'; }
   var t = e.target.closest('[data-act]');
   if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return;
   var a = t.dataset.act, id = t.dataset.id, k = t.dataset.k, p;
@@ -447,7 +465,12 @@ document.addEventListener('click', function (e) {
   else if (a === 'gohome') { location.hash = '#boutique'; }
   else if (a === 'cat') { ui.cat = t.dataset.c; ui.shown = PAGE; chips(); grid(); }
   else if (a === 'more') { ui.shown += PAGE; grid(); }
-  else if (a === 'back') { location.hash = '#boutique'; }
+  else if (a === 'back') { location.hash = ui.ret || '#boutique'; }
+  else if (a === 'fav') {
+    p = P(id);
+    if (ui.favs[id]) { delete ui.favs[id]; toast('Retiré des favoris'); } else { ui.favs[id] = 1; toast('Ajouté aux favoris'); }
+    saveFavs(); nav(); grid();
+  }
   else if (a === 'gimg') { ui.gi = +t.dataset.i; detail(); }
   else if (a === 'gstep') { gstep(+t.dataset.d); }
   else if (a === 'size') { ui.sel[id] = ui.sel[id] === t.dataset.s ? undefined : t.dataset.s; grid(); }
@@ -505,7 +528,7 @@ document.addEventListener('keydown', function (e) {
 });
 window.addEventListener('hashchange', function () {
   var back = ui.back; fromHash(); draw();
-  window.scrollTo(0, ui.view === 'shop' && !ui.detail ? back : 0);
+  window.scrollTo(0, (ui.view === 'shop' || ui.view === 'favs') && !ui.detail ? back : 0);
   if (!ui.detail) ui.back = 0;
 });
 
